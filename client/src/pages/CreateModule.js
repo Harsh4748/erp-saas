@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import API from "../services/api";
 import Layout from "../components/Layout";
 import { useNavigate } from "react-router-dom";
@@ -41,11 +41,69 @@ export default function CreateModule() {
     enableComments: true,
     enableAuditLog: true,
   });
+  const [automationRules, setAutomationRules] = useState([]);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const generateKey = (label) => {
     return label.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "");
+  };
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await API.get("/users");
+        setUsers(res.data);
+      } catch (err) {
+        console.error("Failed to fetch users", err);
+      }
+    };
+    fetchUsers();
+  }, []);
+
+  const addAutomationRule = () => {
+    setAutomationRules([
+      ...automationRules,
+      {
+        trigger: "status_change",
+        enabled: true,
+        actions: [{ type: "notifyActivity", description: "" }],
+      },
+    ]);
+  };
+
+  const updateAutomationRule = (index, updates) => {
+    const newRules = [...automationRules];
+    newRules[index] = { ...newRules[index], ...updates };
+    setAutomationRules(newRules);
+  };
+
+  const removeAutomationRule = (index) => {
+    setAutomationRules(automationRules.filter((_, i) => i !== index));
+  };
+
+  const addActionToRule = (ruleIndex) => {
+    const newRules = [...automationRules];
+    newRules[ruleIndex].actions.push({ type: "notifyActivity", description: "" });
+    setAutomationRules(newRules);
+  };
+
+  const updateActionInRule = (ruleIndex, actionIndex, updates) => {
+    const newRules = [...automationRules];
+    newRules[ruleIndex].actions[actionIndex] = {
+      ...newRules[ruleIndex].actions[actionIndex],
+      ...updates,
+    };
+    setAutomationRules(newRules);
+  };
+
+  const removeActionFromRule = (ruleIndex, actionIndex) => {
+    const newRules = [...automationRules];
+    newRules[ruleIndex].actions = newRules[ruleIndex].actions.filter(
+      (_, i) => i !== actionIndex
+    );
+    setAutomationRules(newRules);
   };
 
   const addField = () => {
@@ -161,6 +219,7 @@ export default function CreateModule() {
         fields,
         workflowEnabled,
         workflowStages: workflowEnabled ? workflowStages : [],
+        automationRules: workflowEnabled ? automationRules : [],
         settings,
         defaultPermissions: {
           canCreate: true,
@@ -687,6 +746,205 @@ export default function CreateModule() {
             </div>
           )}
         </div>
+
+        {/* Automation Rules */}
+        {workflowEnabled && (
+          <div
+            style={{
+              backgroundColor: "white",
+              padding: "24px",
+              borderRadius: "8px",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
+              marginBottom: "24px",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "16px",
+              }}
+            >
+              <h2 style={{ fontSize: "18px", fontWeight: "600" }}>Automation Rules</h2>
+              <button
+                onClick={addAutomationRule}
+                style={{
+                  padding: "8px 16px",
+                  backgroundColor: "#3b82f6",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "6px",
+                  cursor: "pointer",
+                  fontWeight: "500",
+                }}
+              >
+                + Add Rule
+              </button>
+            </div>
+
+            {automationRules.length === 0 ? (
+              <p style={{ color: "#6b7280", textAlign: "center", padding: "10px" }}>
+                No automation rules defined.
+              </p>
+            ) : (
+              <div style={{ display: "grid", gap: "16px" }}>
+                {automationRules.map((rule, ruleIndex) => (
+                  <div
+                    key={ruleIndex}
+                    style={{
+                      border: "1px solid #e5e7eb",
+                      borderRadius: "8px",
+                      padding: "16px",
+                      backgroundColor: "#f9fafb",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        marginBottom: "12px",
+                      }}
+                    >
+                      <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+                        <span style={{ fontWeight: "600" }}>When Status is</span>
+                        <select
+                          value={rule.trigger}
+                          onChange={(e) =>
+                            updateAutomationRule(ruleIndex, { trigger: e.target.value })
+                          }
+                          style={{ padding: "6px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                        >
+                          <option value="status_change">Any Change</option>
+                          {workflowStages.map((s) => (
+                            <option key={s.status} value={s.status}>
+                              {s.name || s.status}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <button
+                        onClick={() => removeAutomationRule(ruleIndex)}
+                        style={{ color: "#dc2626", background: "none", border: "none", cursor: "pointer" }}
+                      >
+                        Remove Rule
+                      </button>
+                    </div>
+
+                    <div style={{ paddingLeft: "20px" }}>
+                      <div style={{ fontWeight: "500", marginBottom: "8px", fontSize: "14px" }}>
+                        Then perform these actions:
+                      </div>
+                      {rule.actions.map((action, actionIndex) => (
+                        <div
+                          key={actionIndex}
+                          style={{
+                            display: "flex",
+                            gap: "8px",
+                            marginBottom: "8px",
+                            alignItems: "center",
+                          }}
+                        >
+                          <select
+                            value={action.type}
+                            onChange={(e) =>
+                              updateActionInRule(ruleIndex, actionIndex, {
+                                type: e.target.value,
+                              })
+                            }
+                            style={{ padding: "6px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                          >
+                            <option value="notifyActivity">Log Activity</option>
+                            <option value="assign">Assign To</option>
+                            <option value="setPriority">Set Priority</option>
+                            <option value="sendEmail">Send Email</option>
+                          </select>
+
+                          {action.type === "assign" && (
+                            <select
+                              value={action.assignedToUserId || ""}
+                              onChange={(e) =>
+                                updateActionInRule(ruleIndex, actionIndex, {
+                                  assignedToUserId: e.target.value,
+                                })
+                              }
+                              style={{ padding: "6px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                            >
+                              <option value="">Select User</option>
+                              {users.map((u) => (
+                                <option key={u._id} value={u._id}>
+                                  {u.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
+                          {action.type === "setPriority" && (
+                            <select
+                              value={action.priority || "medium"}
+                              onChange={(e) =>
+                                updateActionInRule(ruleIndex, actionIndex, {
+                                  priority: e.target.value,
+                                })
+                              }
+                              style={{ padding: "6px", borderRadius: "4px", border: "1px solid #d1d5db" }}
+                            >
+                              <option value="low">Low</option>
+                              <option value="medium">Medium</option>
+                              <option value="high">High</option>
+                              <option value="urgent">Urgent</option>
+                            </select>
+                          )}
+
+                          {(action.type === "notifyActivity" || action.type === "sendEmail") && (
+                            <input
+                              type="text"
+                              value={action.description || action.subject || ""}
+                              onChange={(e) =>
+                                updateActionInRule(ruleIndex, actionIndex, {
+                                  [action.type === "sendEmail" ? "subject" : "description"]:
+                                    e.target.value,
+                                })
+                              }
+                              placeholder={
+                                action.type === "sendEmail" ? "Subject" : "Activity description"
+                              }
+                              style={{
+                                flex: 1,
+                                padding: "6px",
+                                borderRadius: "4px",
+                                border: "1px solid #d1d5db",
+                              }}
+                            />
+                          )}
+
+                          <button
+                            onClick={() => removeActionFromRule(ruleIndex, actionIndex)}
+                            style={{ color: "#dc2626", background: "none", border: "none", cursor: "pointer" }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        onClick={() => addActionToRule(ruleIndex)}
+                        style={{
+                          fontSize: "13px",
+                          color: "#3b82f6",
+                          background: "none",
+                          border: "none",
+                          cursor: "pointer",
+                        }}
+                      >
+                        + Add Action
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Module Settings */}
         <div

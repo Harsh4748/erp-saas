@@ -176,6 +176,7 @@ const checkWorkflowActionPermission = (action) => {
 /**
  * Validate workflow automation rules
  */
+// Execute workflow automation actions immediately (after status update)
 const executeWorkflowAutomation = async (req, res, next) => {
   try {
     const { moduleId, status } = req.body;
@@ -186,27 +187,93 @@ const executeWorkflowAutomation = async (req, res, next) => {
     }
 
     const module = await Module.findById(moduleId);
-    
-    if (!module || !module.workflowEnabled || !module.automationRules) {
+    if (!module || !module.workflowEnabled) {
       return next();
     }
 
-    const automationRules = module.automationRules;
-    
-    // Find matching automation rule
-    const matchingRule = automationRules.find(rule => 
-      rule.trigger === status && rule.enabled
-    );
-
-    if (matchingRule && matchingRule.actions) {
-      // Store automation actions to be executed after main operation
-      req.automationActions = matchingRule.actions;
+    // automationRules logic
+    const automationRules = module.automationRules || [];
+    if (!Array.isArray(automationRules) || automationRules.length === 0) {
+      return next();
     }
 
+    // Trigger could be 'status_change' or specific status name.
+    // Based on previous code, it seems 'trigger' field in rule matches target status.
+    const matchingRules = automationRules.filter(rule => 
+      rule && rule.enabled && (rule.trigger === status || rule.trigger === "status_change")
+    );
+
+    if (matchingRules.length === 0) {
+      return next();
+    }
+    const moduleData = await ModuleData.findById(recordId);
+    if (!moduleData) return next();
+
+    const Activity = require("../models/Activity");
+    const { sendNotification } = require("../utils/notifications");
+    const { sendEmail } = require("../utils/email");
+
+    for (const matchingRule of matchingRules) {
+      const actions = matchingRule.actions || [];
+      for (const action of actions) {
+        if (!action || !action.type) continue;
+
+        if (action.type === "assign" && action.assignedToUserId) {
+          moduleData.assignedTo = action.assignedToUserId;
+          const io = req.app.get("io");
+          await sendNotification(io, {
+            tenantId: moduleData.tenantId,
+            user: action.assignedToUserId,
+            action: `New Task Assigned`,
+            message: `A new record has been assigned to you in ${module.name}.`,
+            link: `/modules/${module._id}/${moduleData._id}`,
+            priority: moduleData.priority || "medium"
+          });
+        }
+
+        if (action.type === "setPriority" && action.priority) {
+          moduleData.priority = action.priority;
+        }
+
+        if (action.type === "notifyActivity") {
+          const io = req.app.get("io");
+          await sendNotification(io, {
+            tenantId: moduleData.tenantId,
+            user: req.user._id,
+            action: action.description || `Workflow Automation`,
+            message: `Automated action for ${status} status in ${module.name}`,
+            link: `/modules/${module._id}/${moduleData._id}`
+          });
+        }
+
+        if (action.type === "sendEmail") {
+          let recipientEmail;
+          if (action.assignedToUserId) {
+            const user = await User.findById(action.assignedToUserId);
+            recipientEmail = user?.email;
+          }
+
+          if (recipientEmail && action.subject && (action.body || action.html)) {
+            try {
+              await sendEmail({
+                to: recipientEmail,
+                subject: action.subject,
+                text: action.body,
+                html: action.html
+              });
+            } catch (err) {
+              console.error("Workflow Email Failed:", err);
+            }
+          }
+        }
+      }
+    }
+
+    await moduleData.save();
     next();
   } catch (error) {
     console.error("Workflow automation error:", error);
-    next(); // Continue anyway
+    next();
   }
 };
 
@@ -215,3 +282,4 @@ module.exports = {
   checkWorkflowActionPermission,
   executeWorkflowAutomation
 };
+

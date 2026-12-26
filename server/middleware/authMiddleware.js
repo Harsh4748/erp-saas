@@ -24,10 +24,10 @@ module.exports = async (req, res, next) => {
     }
 
     req.user = user;
-    req.tenantId = decoded.tenantId;
+    req.tenantId = user.tenantId || decoded.tenantId;
 
-    if (decoded.tenantId) {
-      const tenant = await Tenant.findById(decoded.tenantId);
+    if (req.tenantId) {
+      const tenant = await Tenant.findById(req.tenantId);
 
       if (tenant && tenant.subscriptionStatus === "suspended") {
         return res.status(403).json({

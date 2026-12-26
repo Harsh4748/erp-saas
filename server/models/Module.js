@@ -108,6 +108,44 @@ const moduleSchema = new mongoose.Schema({
       notifyEmails: [String]
     }
   ],
+  automationRules: [
+    {
+      name: String,
+      trigger: {
+        type: String, // e.g., 'status_change'
+        required: true
+      },
+      condition: {
+        field: String,
+        operator: String,
+        value: mongoose.Schema.Types.Mixed
+      },
+      actions: [
+        {
+          type: {
+            type: String,
+            required: true,
+            enum: ["assign", "setPriority", "notifyActivity", "sendEmail"]
+          },
+          assignedToUserId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+          },
+          priority: {
+            type: String,
+            enum: ["low", "medium", "high", "urgent"]
+          },
+          description: String,
+          subject: String,
+          body: String
+        }
+      ],
+      enabled: {
+        type: Boolean,
+        default: true
+      }
+    }
+  ],
   // Module-specific permissions
   defaultPermissions: {
     canCreate: {

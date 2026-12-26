@@ -15,7 +15,9 @@ async function seedPlans() {
       maxUsers: 3,
       maxModules: 2,
       maxRecords: 100,
-      analyticsAccess: false
+      analyticsAccess: false,
+      features: ["Basic task management", "Limited modules", "Trial access"],
+      isActive: true
     },
     {
       name: "Pro",
@@ -24,7 +26,10 @@ async function seedPlans() {
       maxUsers: 10,
       maxModules: 10,
       maxRecords: 1000,
-      analyticsAccess: true
+      analyticsAccess: true,
+      features: ["Advanced analytics", "More users", "More modules"],
+      razorpayPlanId: process.env.RAZORPAY_PLAN_PRO_ID,
+      isActive: true
     },
     {
       name: "Enterprise",
@@ -33,7 +38,10 @@ async function seedPlans() {
       maxUsers: 100,
       maxModules: 100,
       maxRecords: 10000,
-      analyticsAccess: true
+      analyticsAccess: true,
+      features: ["Enterprise limits", "Full analytics", "Priority support"],
+      razorpayPlanId: process.env.RAZORPAY_PLAN_ENT_ID,
+      isActive: true
     }
   ]);
 

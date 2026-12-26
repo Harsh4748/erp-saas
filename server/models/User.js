@@ -9,11 +9,12 @@ const userSchema = new mongoose.Schema({
   },
   password: { 
     type: String, 
-    required: function() { return !this.googleId; } 
+    required: function() { return !this.googleId; },
+    select: false
   },
   role: {
     type: String,
-    enum: ["admin", "user"],
+    enum: ["superadmin", "admin", "employee", "user"],
     default: "user"
   },
   tenantId: {

@@ -3,10 +3,48 @@ const Plan = require("../models/Plan");
 const User = require("../models/User");
 const Activity = require("../models/Activity");
 const razorpay = require("../config/razorpay");
+const crypto = require("crypto");
+
+const parseWebhookBody = (req) => {
+  if (Buffer.isBuffer(req.body)) {
+    return {
+      rawBody: req.body.toString("utf8"),
+      body: JSON.parse(req.body.toString("utf8"))
+    };
+  }
+
+  return {
+    rawBody: JSON.stringify(req.body),
+    body: req.body
+  };
+};
+
+const verifyWebhookSignature = (req, rawBody) => {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!secret) {
+    return true;
+  }
+
+  const signature = req.headers["x-razorpay-signature"];
+  if (!signature) {
+    return false;
+  }
+
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(rawBody)
+    .digest("hex");
+
+  const expectedBuffer = Buffer.from(expected);
+  const signatureBuffer = Buffer.from(signature);
+
+  return expectedBuffer.length === signatureBuffer.length &&
+    crypto.timingSafeEqual(expectedBuffer, signatureBuffer);
+};
 
 exports.createSubscription = async (req, res) => {
   try {
-    const { planId } = req.body;
+    const { planId, planName } = req.body;
     const tenantId = req.tenantId;
 
     const tenant = await Tenant.findById(tenantId).populate("plan");
@@ -14,9 +52,15 @@ exports.createSubscription = async (req, res) => {
       return res.status(404).json({ message: "Tenant not found" });
     }
 
-    const newPlan = await Plan.findById(planId);
+    const newPlan = planId
+      ? await Plan.findById(planId)
+      : await Plan.findOne({ name: planName });
     if (!newPlan) {
       return res.status(404).json({ message: "Plan not found" });
+    }
+
+    if (!newPlan.razorpayPlanId) {
+      return res.status(400).json({ message: "Plan is not configured for recurring subscription" });
     }
 
     const adminUser = await User.findOne({ tenantId, role: "admin" });
@@ -30,7 +74,9 @@ exports.createSubscription = async (req, res) => {
       const customer = await razorpay.customers.create({
         name: tenant.companyName,
         email: adminUser.email,
-        tenantId: tenant._id.toString()
+        notes: {
+          tenantId: tenant._id.toString()
+        }
       });
       razorpayCustomerId = customer.id;
       tenant.razorpayCustomerId = razorpayCustomerId;
@@ -39,13 +85,13 @@ exports.createSubscription = async (req, res) => {
     const subscription = await razorpay.subscriptions.create({
       customer_id: razorpayCustomerId,
       plan_id: newPlan.razorpayPlanId,
-      billing_cycle: "monthly",
-      notification_by: "email",
-      notify_received: true,
-      auto_collect: true,
-      start_at: Math.floor(Date.now() / 1000),
+      customer_notify: 1,
       quantity: 1,
-      total_count: 12
+      total_count: 12,
+      notes: {
+        tenantId: tenant._id.toString(),
+        planId: newPlan._id.toString()
+      }
     });
 
     tenant.razorpaySubscriptionId = subscription.id;
@@ -67,7 +113,8 @@ exports.createSubscription = async (req, res) => {
     res.status(201).json({
       subscriptionId: subscription.id,
       status: subscription.status,
-      plan: newPlan
+      plan: newPlan,
+      key: process.env.RAZORPAY_KEY_ID
     });
 
   } catch (error) {
@@ -195,7 +242,12 @@ exports.resumeSubscription = async (req, res) => {
 
 exports.handleSubscriptionWebhook = async (req, res) => {
   try {
-    const event = req.body;
+    const { rawBody, body } = parseWebhookBody(req);
+    if (!verifyWebhookSignature(req, rawBody)) {
+      return res.status(400).json({ message: "Invalid webhook signature" });
+    }
+
+    const event = body;
     const subscription = event.payload && event.payload.subscription;
     const subscriptionId = subscription && subscription.attributes && subscription.attributes.id;
 
@@ -247,6 +299,9 @@ exports.handleSubscriptionWebhook = async (req, res) => {
         user: "system"
       });
     } else if (eventName === "subscription.payment_failed") {
+      tenant.subscriptionStatus = "suspended";
+      await tenant.save();
+
       await Activity.create({
         tenantId: tenant._id,
         action: "Payment failed - action required",

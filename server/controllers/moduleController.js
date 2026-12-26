@@ -29,6 +29,7 @@ exports.createModule = async (req, res) => {
       fields, 
       workflowEnabled, 
       workflowStages, 
+      automationRules,
       settings,
       defaultPermissions 
     } = req.body;
@@ -41,6 +42,7 @@ exports.createModule = async (req, res) => {
       fields: fields || [],
       workflowEnabled: workflowEnabled || false,
       workflowStages: workflowStages || [],
+      automationRules: automationRules || [],
       settings: settings || {
         allowAttachments: true,
         maxAttachments: 5,
@@ -105,6 +107,7 @@ exports.updateModule = async (req, res) => {
       fields, 
       workflowEnabled, 
       workflowStages, 
+      automationRules,
       settings,
       defaultPermissions,
       isActive 
@@ -126,6 +129,7 @@ exports.updateModule = async (req, res) => {
     if (fields) module.fields = fields;
     if (workflowEnabled !== undefined) module.workflowEnabled = workflowEnabled;
     if (workflowStages) module.workflowStages = workflowStages;
+    if (automationRules) module.automationRules = automationRules;
     if (settings) module.settings = settings;
     if (defaultPermissions) module.defaultPermissions = defaultPermissions;
     if (isActive !== undefined) module.isActive = isActive;

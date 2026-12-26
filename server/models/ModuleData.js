@@ -40,8 +40,7 @@ const moduleDataSchema = new mongoose.Schema({
   // Status workflow
   status: {
     type: String,
-    default: "draft",
-    enum: ["draft", "submitted", "in_review", "approved", "rejected", "archived"]
+    default: "draft"
   },
   previousStatus: {
     type: String
