@@ -39,7 +39,7 @@ router.get(
   async (req, res) => {
     // ensure tenant owns this payment
     const payment = await Payment.findById(req.params.id);
-    if (!payment || payment.tenant.toString() !== req.tenantId) {
+    if (!payment || payment.tenant.toString() !== String(req.tenantId)) {
       return res.status(403).json({ message: "Access denied" });
     }
     // forward to controller

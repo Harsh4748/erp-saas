@@ -1,14 +1,11 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useCallback } from "react";
 import { 
   LayoutDashboard, 
   CheckCircle2, 
   Clock, 
-  Users, 
   Plus, 
   Search, 
   Filter, 
-  MoreVertical,
   Trash2,
   Eye,
   EyeOff,
@@ -16,7 +13,6 @@ import {
   Award,
   BarChart3,
   PieChart as PieIcon,
-  ChevronDown,
   X
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -46,7 +42,7 @@ export default function AdminDashboard() {
   const [filters, setFilters] = useState({ categoryId: "", assignedTo: "", status: "" });
   const [loading, setLoading] = useState(true);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const [uRes, cRes, tRes, aRes] = await Promise.all([
@@ -65,7 +61,7 @@ export default function AdminDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const calculateStats = (allTasks) => {
     const total = allTasks.length;
@@ -76,7 +72,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   const handleCreateCategory = async () => {
     try {
@@ -481,4 +477,3 @@ export default function AdminDashboard() {
     </div>
   );
 }
-

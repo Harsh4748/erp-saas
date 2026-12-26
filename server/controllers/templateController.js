@@ -1,5 +1,7 @@
 const ModuleTemplate = require("../models/ModuleTemplate");
 const Module = require("../models/Module");
+const Tenant = require("../models/Tenant");
+
 
 // ================= GET ALL TEMPLATES =================
 exports.getTemplates = async (req, res) => {
@@ -153,6 +155,15 @@ exports.installTemplate = async (req, res) => {
       });
     }
 
+    // Premium gating (template.isPremium)
+    // If template is premium and tenant is not on an active paid plan, block installation.
+    if (template.isPremium) {
+      const tenant = await Tenant.findById(req.tenantId).populate("plan");
+      if (!tenant || tenant.subscriptionStatus !== "active") {
+        return res.status(403).json({ message: "Premium template. Please upgrade your subscription." });
+      }
+    }
+
     // Create module from template
     const moduleData = {
       tenantId: req.tenantId,
@@ -165,6 +176,7 @@ exports.installTemplate = async (req, res) => {
       settings: template.settings,
       defaultPermissions: template.defaultPermissions
     };
+
 
     const newModule = await Module.create(moduleData);
 

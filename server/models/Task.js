@@ -29,6 +29,11 @@ const taskSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  tenantId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Tenant",
+    required: true
+  },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",

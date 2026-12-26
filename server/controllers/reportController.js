@@ -22,6 +22,12 @@ exports.generateReport = async (req, res) => {
       return res.status(404).json({ message: "Module not found" });
     }
 
+    // Module-level read permission enforcement
+    if (!module.defaultPermissions?.canRead) {
+      return res.status(403).json({ message: "Read not allowed for this module" });
+    }
+
+
     // Build match query
     const matchQuery = { 
       tenantId: req.tenantId,

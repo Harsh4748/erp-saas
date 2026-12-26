@@ -2,7 +2,11 @@ const Task = require("../models/Task");
 
 exports.createTask = async (req, res) => {
   try {
-    const task = await Task.create({ ...req.body, createdBy: req.user._id });
+    const task = await Task.create({
+      ...req.body,
+      tenantId: req.tenantId || req.user.tenantId,
+      createdBy: req.user._id
+    });
     res.status(201).json(task);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -12,7 +16,10 @@ exports.createTask = async (req, res) => {
 exports.getTasks = async (req, res) => {
   try {
     const { role, _id: userId } = req.user;
-    let query = { isHidden: false };
+    let query = {
+      isHidden: false,
+      tenantId: req.tenantId || req.user.tenantId
+    };
 
     if (role === "user") {
       query.assignedTo = userId;
@@ -32,7 +39,14 @@ exports.getTasks = async (req, res) => {
 
 exports.updateTask = async (req, res) => {
   try {
-    const task = await Task.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const task = await Task.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        tenantId: req.tenantId || req.user.tenantId
+      },
+      req.body,
+      { new: true }
+    );
     res.json(task);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -41,7 +55,10 @@ exports.updateTask = async (req, res) => {
 
 exports.deleteTask = async (req, res) => {
   try {
-    await Task.findByIdAndDelete(req.params.id);
+    await Task.findOneAndDelete({
+      _id: req.params.id,
+      tenantId: req.tenantId || req.user.tenantId
+    });
     res.json({ message: "Task deleted" });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -50,7 +67,13 @@ exports.deleteTask = async (req, res) => {
 
 exports.toggleHideTask = async (req, res) => {
   try {
-    const task = await Task.findById(req.params.id);
+    const task = await Task.findOne({
+      _id: req.params.id,
+      tenantId: req.tenantId || req.user.tenantId
+    });
+    if (!task) {
+      return res.status(404).json({ message: "Task not found" });
+    }
     task.isHidden = !task.isHidden;
     await task.save();
     res.json(task);
@@ -62,6 +85,11 @@ exports.toggleHideTask = async (req, res) => {
 exports.getAnalytics = async (req, res) => {
   try {
     const stats = await Task.aggregate([
+      {
+        $match: {
+          tenantId: req.tenantId || req.user.tenantId
+        }
+      },
       {
         $group: {
           _id: "$assignedTo",

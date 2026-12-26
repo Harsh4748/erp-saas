@@ -11,7 +11,16 @@ const roleSchema = new mongoose.Schema({
   },
   permissions: [
     {
-      type: String
+      moduleId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Module"
+      },
+      actions: [
+        {
+          type: String,
+          enum: ["read", "create", "update", "delete", "approve", "export", "report"]
+        }
+      ]
     }
   ]
 });

@@ -15,10 +15,14 @@ const ensureFreePlan = async () => {
   if (!existing) {
     await Plan.create({
       name: "Free",
-      analyticsAccess: false
+      price: 0,
+      analyticsAccess: true
     });
-
-    console.log("✅ Free plan created");
+    console.log("✅ Free plan created (Analytics Enabled)");
+  } else if (!existing.analyticsAccess) {
+    existing.analyticsAccess = true;
+    await existing.save();
+    console.log("✅ Free plan updated (Analytics Enabled)");
   }
 };
 
@@ -50,6 +54,15 @@ const startServer = async () => {
   });
 
   app.set("io", io);
+
+  server.on("error", (error) => {
+    if (error.code === "EADDRINUSE") {
+      console.error(`Port ${PORT} is already in use. Stop the existing server or start this one with PORT=5001.`);
+      process.exit(1);
+    }
+
+    throw error;
+  });
 
   server.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

@@ -6,8 +6,18 @@ import Register from "./pages/Register";
 import AdminDashboard from "./pages/AdminDashboard";
 import UserDashboard from "./pages/UserDashboard";
 import UserManagement from "./pages/UserManagement";
+import Analytics from "./pages/Analytics";
+import Audit from "./pages/Audit";
+import BillingPage from "./pages/BillingPage";
+import LandingPage from "./pages/LandingPage";
+import PlansPage from "./pages/PlansPage";
+import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import PrivacyPage from "./pages/PrivacyPage";
+import TermsPage from "./pages/TermsPage";
+import DocumentationPage from "./pages/DocumentationPage";
+import ContactPage from "./pages/ContactPage";
 import NotFound from "./pages/NotFound";
 import ServerError from "./pages/ServerError";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -58,16 +68,7 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
 
             {/* 🏠 Initial Redirect */}
-            <Route
-              path="/"
-              element={
-                localStorage.getItem("token") ? (
-                  <Navigate to="/dashboard" replace />
-                ) : (
-                  <Navigate to="/login" replace />
-                )
-              }
-            />
+            <Route path="/" element={<LandingPage />} />
 
             {/* 👑 Admin Routes (Inside Layout) */}
             <Route
@@ -89,6 +90,31 @@ function App() {
 
             {/* 👤 User Routes (Inside Layout) */}
             <Route
+              path="/analytics"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <Layout><Analytics /></Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/audit"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <Layout><Audit /></Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superadmin"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <Layout><SuperAdminDashboard /></Layout>
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
               path="/user/dashboard"
               element={
                 <ProtectedRoute allowedRoles={["user", "admin"]}>
@@ -98,6 +124,23 @@ function App() {
             />
 
             {/* 🔄 Unified Dashboard Redirect */}
+            <Route
+              path="/plans"
+              element={
+                <ProtectedRoute>
+                  <Layout><PlansPage /></Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/billing"
+              element={
+                <ProtectedRoute>
+                  <Layout><BillingPage /></Layout>
+                </ProtectedRoute>
+              }
+            />
+
             <Route
               path="/dashboard"
               element={
@@ -110,6 +153,11 @@ function App() {
                 </ProtectedRoute>
               }
             />
+
+            <Route path="/privacy" element={<Layout><PrivacyPage /></Layout>} />
+            <Route path="/terms" element={<Layout><TermsPage /></Layout>} />
+            <Route path="/documentation" element={<Layout><DocumentationPage /></Layout>} />
+            <Route path="/contact" element={<Layout><ContactPage /></Layout>} />
 
             <Route path="/500" element={<ServerError />} />
             <Route path="*" element={<NotFound />} />

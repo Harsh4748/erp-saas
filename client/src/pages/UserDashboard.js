@@ -11,7 +11,7 @@ import {
   Loader2,
   Layout
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import API from "../services/api";
 import { getUser } from "../services/auth";
 import clsx from "clsx";

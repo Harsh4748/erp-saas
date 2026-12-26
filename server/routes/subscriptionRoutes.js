@@ -15,9 +15,6 @@ router.delete("/cancel", subscriptionController.cancelSubscription);
 router.post("/pause", subscriptionController.pauseSubscription);
 router.post("/resume", subscriptionController.resumeSubscription);
 
-// Webhook handler (no auth required - verified by Razorpay signature)
-router.post("/webhook", subscriptionController.handleSubscriptionWebhook);
-
 // Get available subscription plans
 router.get("/plans", subscriptionController.getPlans);
 

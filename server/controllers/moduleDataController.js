@@ -32,10 +32,10 @@ exports.createData = async (req, res) => {
     // Check plan limits
     const tenant = await Tenant.findById(req.tenantId).populate("plan");
     const dataCount = await ModuleData.countDocuments({ tenantId: req.tenantId });
-    
+
     if (dataCount >= tenant.plan.maxRecords) {
-      return res.status(403).json({ 
-        message: "Record limit reached. Upgrade your plan." 
+      return res.status(403).json({
+        message: "Record limit reached. Upgrade your plan."
       });
     }
 
@@ -55,16 +55,17 @@ exports.createData = async (req, res) => {
       priority: priority || "medium",
       tags: tags || [],
       dueDate,
-      currentStage: module.workflowEnabled && module.workflowStages.length > 0 
-        ? module.workflowStages[0]._id 
-        : null
+      currentStage:
+        module.workflowEnabled && module.workflowStages.length > 0
+          ? module.workflowStages[0]._id
+          : null
     });
 
     // Log activity
     await logActivity(
-      req.tenantId, 
-      req.user._id, 
-      "CREATE", 
+      req.tenantId,
+      req.user._id,
+      "CREATE",
       `Created new ${module.name} record`
     );
 
@@ -78,18 +79,25 @@ exports.createData = async (req, res) => {
 exports.getAllData = async (req, res) => {
   try {
     const { moduleId } = req.params;
-    const { 
-      status, 
-      priority, 
-      assignedTo, 
+    const module = await Module.findById(moduleId);
+
+    if (!module) return res.status(404).json({ message: "Module not found" });
+    if (!module.defaultPermissions?.canRead) {
+      return res.status(403).json({ message: "Read not allowed for this module" });
+    }
+
+    const {
+      status,
+      priority,
+      assignedTo,
       search,
-      startDate, 
+      startDate,
       endDate,
       page = 1,
       limit = 50
     } = req.query;
 
-    const query = { 
+    const query = {
       tenantId: req.tenantId,
       moduleId
     };
@@ -98,7 +106,7 @@ exports.getAllData = async (req, res) => {
     if (status) query.status = status;
     if (priority) query.priority = priority;
     if (assignedTo) query.assignedTo = assignedTo;
-    
+
     // Date range filter
     if (startDate || endDate) {
       query.createdAt = {};
@@ -115,7 +123,7 @@ exports.getAllData = async (req, res) => {
     }
 
     const skip = (page - 1) * limit;
-    
+
     const [records, total] = await Promise.all([
       ModuleData.find(query)
         .populate("createdBy", "name email")
@@ -150,13 +158,18 @@ exports.getDataById = async (req, res) => {
       tenantId: req.tenantId,
       moduleId
     })
-    .populate("createdBy", "name email")
-    .populate("assignedTo", "name email")
-    .populate("comments.commentedBy", "name email")
-    .populate("approvals.approvedBy", "name email");
+      .populate("createdBy", "name email")
+      .populate("assignedTo", "name email")
+      .populate("comments.commentedBy", "name email")
+      .populate("approvals.approvedBy", "name email");
 
     if (!moduleData) {
       return res.status(404).json({ message: "Record not found" });
+    }
+
+    const module = await Module.findById(moduleId);
+    if (!module?.defaultPermissions?.canRead) {
+      return res.status(403).json({ message: "Read not allowed for this module" });
     }
 
     res.json(moduleData);
@@ -181,8 +194,13 @@ exports.updateData = async (req, res) => {
       return res.status(404).json({ message: "Record not found" });
     }
 
-    // Check if user can update
+    // Load module config (for permissions + workflow)
     const module = await Module.findById(moduleId);
+    if (!module) {
+      return res.status(404).json({ message: "Module not found" });
+    }
+
+    // Check if user can update
     if (!module.defaultPermissions.canUpdate) {
       return res.status(403).json({ message: "Update not allowed for this module" });
     }
@@ -193,8 +211,9 @@ exports.updateData = async (req, res) => {
     if (tags) moduleData.tags = tags;
     if (dueDate) moduleData.dueDate = dueDate;
     if (assignedTo) moduleData.assignedTo = assignedTo;
-    
+
     // Status change
+    const previousStatus = moduleData.status;
     if (status && status !== moduleData.status) {
       moduleData.previousStatus = moduleData.status;
       moduleData.status = status;
@@ -206,11 +225,32 @@ exports.updateData = async (req, res) => {
 
     // Log activity
     await logActivity(
-      req.tenantId, 
-      req.user._id, 
-      "UPDATE", 
+      req.tenantId,
+      req.user._id,
+      "UPDATE",
       `Updated ${module.name} record`
     );
+
+    // Run workflow automation after status change
+    if (module.workflowEnabled && previousStatus !== moduleData.status) {
+      const workflowMiddleware = require("../middleware/workflowMiddleware");
+      await workflowMiddleware.executeWorkflowAutomation(
+        {
+          body: { moduleId, status: moduleData.status },
+          params: { id }
+        },
+        res,
+        () => {}
+      );
+
+      // refresh moduleData if automation modified it
+      const refreshed = await ModuleData.findOne({
+        _id: id,
+        tenantId: req.tenantId,
+        moduleId
+      });
+      if (refreshed) moduleData = refreshed;
+    }
 
     res.json(moduleData);
   } catch (error) {
@@ -243,9 +283,9 @@ exports.deleteData = async (req, res) => {
 
     // Log activity
     await logActivity(
-      req.tenantId, 
-      req.user._id, 
-      "DELETE", 
+      req.tenantId,
+      req.user._id,
+      "DELETE",
       `Deleted ${module.name} record`
     );
 
@@ -271,6 +311,11 @@ exports.addComment = async (req, res) => {
       return res.status(404).json({ message: "Record not found" });
     }
 
+    const module = await Module.findById(moduleId);
+    if (!module?.defaultPermissions?.canUpdate) {
+      return res.status(403).json({ message: "Update not allowed for this module" });
+    }
+
     // Add comment
     moduleData.comments.push({
       message,
@@ -293,11 +338,10 @@ exports.addComment = async (req, res) => {
       .populate("comments.commentedBy", "name email");
 
     // Log activity
-    const module = await Module.findById(moduleId);
     await logActivity(
-      req.tenantId, 
-      req.user._id, 
-      "COMMENT", 
+      req.tenantId,
+      req.user._id,
+      "COMMENT",
       `Added comment on ${module.name} record`
     );
 
@@ -311,7 +355,7 @@ exports.addComment = async (req, res) => {
 exports.approveData = async (req, res) => {
   try {
     const { moduleId, id } = req.params;
-    const { action, comments } = req.body; // action: 'approve' or 'reject'
+    const { action, comments } = req.body;
 
     const moduleData = await ModuleData.findOne({
       _id: id,
@@ -323,14 +367,18 @@ exports.approveData = async (req, res) => {
       return res.status(404).json({ message: "Record not found" });
     }
 
+    const module = await Module.findById(moduleId);
+    if (!module?.defaultPermissions?.canApprove) {
+      return res.status(403).json({ message: "Approval not allowed for this module" });
+    }
+
     const newStatus = action === "approve" ? "approved" : "rejected";
-    
+
     moduleData.previousStatus = moduleData.status;
     moduleData.status = newStatus;
     moduleData.statusChangedAt = new Date();
     moduleData.statusChangedBy = req.user._id;
 
-    // Add approval record
     moduleData.approvals.push({
       stageName: moduleData.status,
       approvedBy: req.user._id,
@@ -340,12 +388,10 @@ exports.approveData = async (req, res) => {
 
     await moduleData.save();
 
-    // Log activity
-    const module = await Module.findById(moduleId);
     await logActivity(
-      req.tenantId, 
-      req.user._id, 
-      action.toUpperCase(), 
+      req.tenantId,
+      req.user._id,
+      action.toUpperCase(),
       `${action === "approve" ? "Approved" : "Rejected"} ${module.name} record`
     );
 
@@ -359,10 +405,21 @@ exports.approveData = async (req, res) => {
 exports.bulkUpdate = async (req, res) => {
   try {
     const { moduleId } = req.params;
-    const { ids, action, data } = req.body; // ids: array of record IDs, action: 'delete' | 'update'
+    const { ids, action, data } = req.body;
 
     if (!ids || !Array.isArray(ids)) {
       return res.status(400).json({ message: "Invalid IDs array" });
+    }
+
+    const module = await Module.findById(moduleId);
+    if (!module) return res.status(404).json({ message: "Module not found" });
+
+    if (action === "delete" && !module.defaultPermissions.canDelete) {
+      return res.status(403).json({ message: "Delete not allowed for this module" });
+    }
+
+    if (action === "update" && !module.defaultPermissions.canUpdate) {
+      return res.status(403).json({ message: "Update not allowed for this module" });
     }
 
     let result;
@@ -373,11 +430,11 @@ exports.bulkUpdate = async (req, res) => {
         tenantId: req.tenantId,
         moduleId
       });
-      
+
       await logActivity(
-        req.tenantId, 
-        req.user._id, 
-        "BULK_DELETE", 
+        req.tenantId,
+        req.user._id,
+        "BULK_DELETE",
         `Deleted ${result.deletedCount} records`
       );
     } else if (action === "update") {
@@ -387,16 +444,16 @@ exports.bulkUpdate = async (req, res) => {
       );
 
       await logActivity(
-        req.tenantId, 
-        req.user._id, 
-        "BULK_UPDATE", 
+        req.tenantId,
+        req.user._id,
+        "BULK_UPDATE",
         `Updated ${result.modifiedCount} records`
       );
     }
 
-    res.json({ 
-      message: "Bulk operation completed", 
-      modifiedCount: result.modifiedCount || result.deletedCount 
+    res.json({
+      message: "Bulk operation completed",
+      modifiedCount: result.modifiedCount || result.deletedCount
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -407,9 +464,16 @@ exports.bulkUpdate = async (req, res) => {
 exports.getStatistics = async (req, res) => {
   try {
     const { moduleId } = req.params;
+
     const { startDate, endDate } = req.query;
 
-    const matchQuery = { 
+    const module = await Module.findById(moduleId);
+    if (!module) return res.status(404).json({ message: "Module not found" });
+    if (!module.defaultPermissions?.canRead) {
+      return res.status(403).json({ message: "Read not allowed for this module" });
+    }
+
+    const matchQuery = {
       tenantId: req.tenantId,
       moduleId
     };
@@ -421,16 +485,11 @@ exports.getStatistics = async (req, res) => {
     }
 
     const [stats, statusBreakdown, priorityBreakdown] = await Promise.all([
-      // Total count
       ModuleData.countDocuments(matchQuery),
-      
-      // Status breakdown
       ModuleData.aggregate([
         { $match: matchQuery },
         { $group: { _id: "$status", count: { $sum: 1 } } }
       ]),
-      
-      // Priority breakdown
       ModuleData.aggregate([
         { $match: matchQuery },
         { $group: { _id: "$priority", count: { $sum: 1 } } }

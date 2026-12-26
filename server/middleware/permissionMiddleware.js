@@ -3,10 +3,22 @@ const Role = require("../models/Role");
 const checkPermission = (action) => {
   return async (req, res, next) => {
     try {
-      const { moduleId } = req.body;
+      const moduleId = req.body.moduleId || req.params.moduleId || req.query.moduleId;
 
       if (!moduleId) {
-        return res.status(400).json({ message: "Module ID required" });
+        // If no moduleId provided, skip module-specific check
+        // (might be a global action, handle separately if needed)
+        return next();
+      }
+
+      // Superadmin shortcut
+      if (req.user.role === "superadmin") {
+        return next();
+      }
+
+      // Admin shortcut - usually has all permissions within tenant
+      if (req.user.role === "admin") {
+        return next();
       }
 
       const role = await Role.findOne({
@@ -18,22 +30,18 @@ const checkPermission = (action) => {
         return res.status(403).json({ message: "Role not found" });
       }
 
-      // Admin shortcut
-      if (req.user.role === "admin") {
-        return next();
-      }
-
       const permission = role.permissions.find(
-        perm => perm.moduleId.toString() === moduleId
+        perm => perm.moduleId && perm.moduleId.toString() === moduleId.toString()
       );
 
       if (!permission || !permission.actions.includes(action)) {
-        return res.status(403).json({ message: "Access denied" });
+        return res.status(403).json({ message: `Access denied: You don't have '${action}' permission for this module` });
       }
 
       next();
 
     } catch (error) {
+      console.error("Permission Check Error:", error);
       res.status(500).json({ message: error.message });
     }
   };

@@ -4,9 +4,9 @@ const protect = require("../middleware/authMiddleware");
 
 const {
   createOrder,
-  verifyPayment,
-  createSubscription
+  verifyPayment
 } = require("../controllers/razorpayController");
+const { createSubscription } = require("../controllers/subscriptionController");
 
 router.post("/create-order", protect, createOrder);
 router.post("/verify-payment", protect, verifyPayment);

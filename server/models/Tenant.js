@@ -36,6 +36,10 @@ const tenantSchema = new mongoose.Schema(
       type: String
     },
 
+    razorpayCustomerId: {
+      type: String
+    },
+
     // 🔥 Track billing cycle
     currentPeriodEnd: {
       type: Date
