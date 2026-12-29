@@ -27,7 +27,7 @@ test("category names are unique per tenant", () => {
   );
 });
 
-test("frontend-supported user roles match backend enum", () => {
+test("user role enum includes all supported roles", () => {
   const roleEnum = User.schema.path("role").enumValues;
-  assert.deepEqual(roleEnum.sort(), ["admin", "user"]);
+  assert.deepEqual(roleEnum.sort(), ["admin", "employee", "superadmin", "user"]);
 });

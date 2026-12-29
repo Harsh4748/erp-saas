@@ -2,7 +2,6 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
-const { handleWebhook } = require("./controllers/webhookController");
 const { handleSubscriptionWebhook } = require("./controllers/subscriptionController");
 
 const app = express();

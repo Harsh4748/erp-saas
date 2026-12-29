@@ -4,7 +4,7 @@ const Tenant = require("../models/Tenant");
 // ================= GET USERS =================
 exports.getUsers = async (req, res) => {
   try {
-    const users = await User.find({}).select("-password");
+    const users = await User.find({ tenantId: req.tenantId }).select("-password");
 
     res.json(users);
   } catch (error) {
@@ -23,7 +23,8 @@ exports.createUser = async (req, res) => {
       tenantId: req.tenantId
     });
 
-    if (userCount >= tenant.plan.maxUsers) {
+    const maxUsers = tenant?.plan?.maxUsers;
+    if (typeof maxUsers === "number" && userCount >= maxUsers) {
       return res.status(403).json({
         message: "User limit reached. Upgrade your plan."
       });
@@ -40,28 +41,34 @@ exports.createUser = async (req, res) => {
       name,
       email,
       password: hashed,
-      role,
+      role: role || "user",
       tenantId: req.tenantId
     });
 
-    res.status(201).json(user);
+    const userResponse = user.toObject();
+    delete userResponse.password;
+    res.status(201).json(userResponse);
 
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
 
-// ================= UPDATE ROLE =================
+// ================= UPDATE ROLE / PROFILE =================
 exports.updateUserRole = async (req, res) => {
   try {
     const { id } = req.params;
-    const { role } = req.body;
+    const { name, email, role } = req.body;
+    const updates = {};
+    if (name !== undefined) updates.name = name;
+    if (email !== undefined) updates.email = email;
+    if (role !== undefined) updates.role = role;
 
     const user = await User.findOneAndUpdate(
       { _id: id, tenantId: req.tenantId },
-      { role },
-      { new: true }
-    );
+      updates,
+      { new: true, runValidators: true }
+    ).select("-password");
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });

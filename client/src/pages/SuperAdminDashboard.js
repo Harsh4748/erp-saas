@@ -17,6 +17,7 @@ export default function SuperAdminDashboard() {
   const [tenants, setTenants] = useState([]);
   const [plans, setPlans] = useState([]);
   const [planDist, setPlanDist] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [metrics, setMetrics] = useState({
     activeTenants: 0,
     suspendedTenants: 0,
@@ -27,17 +28,18 @@ export default function SuperAdminDashboard() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [tRes, pRes, dRes, mRes] = await Promise.all([
+        const [tRes, pRes, dRes, revRes, metRes] = await Promise.all([
           API.get("/superadmin/tenants"),
           API.get("/plans"),
           API.get("/superadmin/plan-distribution"),
-          API.get("/superadmin/revenue")
+          API.get("/superadmin/revenue"),
+          API.get("/superadmin/metrics")
         ]);
         setTenants(tRes.data);
         setPlans(pRes.data);
         const distribution = Object.entries(dRes.data).map(([name, count]) => ({ name, value: count }));
         setPlanDist(distribution);
-        setMetrics(mRes.data);
+        setMetrics({ ...revRes.data, ...metRes.data });
       } catch (err) {
         console.error(err);
       }
@@ -130,7 +132,7 @@ export default function SuperAdminDashboard() {
                 </h3>
                 <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                    <input type="text" placeholder="Search..." className="pl-10 pr-4 py-2 bg-slate-50 rounded-lg outline-none text-sm font-medium" />
+                    <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search..." className="pl-10 pr-4 py-2 bg-slate-50 rounded-lg outline-none text-sm font-medium" />
                 </div>
              </div>
              <div className="overflow-x-auto">
@@ -144,7 +146,11 @@ export default function SuperAdminDashboard() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
-                        {tenants.map((t) => (
+                        {tenants.filter((t) => {
+                            if (!searchQuery.trim()) return true;
+                            const q = searchQuery.toLowerCase();
+                            return (t.companyName || "").toLowerCase().includes(q) || (t.domain || "").toLowerCase().includes(q);
+                        }).map((t) => (
                             <tr key={t._id} className="hover:bg-slate-50/30 transition-colors">
                                 <td className="px-8 py-6">
                                     <p className="font-bold text-slate-900">{t.companyName}</p>

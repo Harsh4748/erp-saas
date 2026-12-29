@@ -12,6 +12,14 @@ import BillingPage from "./pages/BillingPage";
 import LandingPage from "./pages/LandingPage";
 import PlansPage from "./pages/PlansPage";
 import SuperAdminDashboard from "./pages/SuperAdminDashboard";
+import ModulesPage from "./pages/ModulesPage";
+import CreateModule from "./pages/CreateModule";
+import ModulePage from "./pages/ModulePage";
+import ReportsPage from "./pages/ReportsPage";
+import TemplatesPage from "./pages/TemplatesPage";
+import Activity from "./pages/Activity";
+import SettingsPage from "./pages/SettingsPage";
+import Forbidden from "./pages/Forbidden";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import PrivacyPage from "./pages/PrivacyPage";
@@ -108,8 +116,64 @@ function App() {
             <Route
               path="/superadmin"
               element={
-                <ProtectedRoute allowedRoles={["admin"]}>
+                <ProtectedRoute allowedRoles={["superadmin"]}>
                   <Layout><SuperAdminDashboard /></Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/modules"
+              element={
+                <ProtectedRoute>
+                  <Layout><ModulesPage /></Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/modules/new"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <CreateModule />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/modules/:id"
+              element={
+                <ProtectedRoute>
+                  <ModulePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/templates"
+              element={
+                <ProtectedRoute>
+                  <Layout><TemplatesPage /></Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/reports"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <ReportsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/activity"
+              element={
+                <ProtectedRoute>
+                  <Layout><Activity /></Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <Layout><SettingsPage /></Layout>
                 </ProtectedRoute>
               }
             />
@@ -147,12 +211,15 @@ function App() {
                 <ProtectedRoute>
                   {(() => {
                     const user = getUser() || {};
+                    if (user.role === "superadmin") return <Navigate to="/superadmin" replace />;
                     if (user.role === "admin") return <Navigate to="/admin/dashboard" replace />;
                     return <Navigate to="/user/dashboard" replace />;
                   })()}
                 </ProtectedRoute>
               }
             />
+
+            <Route path="/403" element={<Forbidden />} />
 
             <Route path="/privacy" element={<Layout><PrivacyPage /></Layout>} />
             <Route path="/terms" element={<Layout><TermsPage /></Layout>} />

@@ -14,9 +14,10 @@ router.get("/", protect, async (req, res) => {
 router.get("/billing", protect, async (req, res) => {
   const tenant = await Tenant.findById(req.tenantId).populate("plan");
 
+  if (!tenant) { return res.status(404).json({ message: "Tenant not found" }); }
   res.json({
     companyName: tenant.companyName,
-    plan: tenant.plan.name,
+    plan: tenant.plan?.name || "Free",
     subscriptionStatus: tenant.subscriptionStatus,
     trialEndsAt: tenant.trialEndsAt,
     isTrialActive: tenant.isTrialActive

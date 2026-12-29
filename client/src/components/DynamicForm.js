@@ -24,7 +24,7 @@ export default function DynamicForm({ module, refresh }) {
         formData.append("file", file);
       }
 
-      await API.post("/module-data", formData, {
+      await API.post(`/module-data/${module._id}`, formData, {
         headers: {
           "Content-Type": "multipart/form-data"
         }

@@ -16,7 +16,8 @@ exports.createModule = async (req, res) => {
     });
 
     // ✅ Check plan limit
-    if (moduleCount >= tenant.plan.maxModules) {
+    const maxModules = tenant?.plan?.maxModules;
+    if (typeof maxModules === "number" && moduleCount >= maxModules) {
       return res.status(403).json({
         message: "Module limit reached. Upgrade your plan."
       });

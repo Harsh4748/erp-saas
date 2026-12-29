@@ -16,19 +16,32 @@ const ensureFreePlan = async () => {
     await Plan.create({
       name: "Free",
       price: 0,
-      analyticsAccess: true
+      description: "Basic trial plan",
+      maxUsers: 3,
+      maxModules: 2,
+      maxRecords: 100,
+      analyticsAccess: true,
+      features: ["Basic task management", "Up to 3 users", "Up to 2 modules"],
+      isActive: true
     });
     console.log("✅ Free plan created (Analytics Enabled)");
-  } else if (!existing.analyticsAccess) {
-    existing.analyticsAccess = true;
-    await existing.save();
-    console.log("✅ Free plan updated (Analytics Enabled)");
+  } else {
+    let updated = false;
+    if (!existing.analyticsAccess) { existing.analyticsAccess = true; updated = true; }
+    if (existing.maxUsers == null) { existing.maxUsers = 3; updated = true; }
+    if (existing.maxModules == null) { existing.maxModules = 2; updated = true; }
+    if (existing.maxRecords == null) { existing.maxRecords = 100; updated = true; }
+    if (updated) {
+      await existing.save();
+      console.log("✅ Free plan updated (Defaults & Analytics Enabled)");
+    }
   }
 };
 
 const startServer = async () => {
   await connectDB();
   await ensureFreePlan();
+  require("./jobs/trialReminder");
 
   const server = http.createServer(app);
 

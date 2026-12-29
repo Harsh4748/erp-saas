@@ -15,13 +15,19 @@ API.interceptors.request.use((config) => {
   return config;
 });
 
-// 🔥 Auto logout if token invalid
+// 🔥 Auto logout if token invalid / redirect suspended tenants to billing
 API.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem("token");
-      window.location.href = "/";
+      window.location.href = "/login";
+    } else if (
+      error.response?.status === 403 &&
+      /suspended/i.test(error.response?.data?.message || "") &&
+      !["/billing", "/plans"].includes(window.location.pathname)
+    ) {
+      window.location.href = "/billing";
     }
     return Promise.reject(error);
   }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { 
   Users, 
@@ -13,12 +13,21 @@ import {
   Menu as MenuIcon,
   X,
   CreditCard,
-  History
+  History,
+  Boxes,
+  FileBarChart,
+  LayoutTemplate,
+  Activity as ActivityIcon,
+  Shield,
+  Settings,
+  Sun,
+  Moon
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { io } from "socket.io-client";
 import API from "../services/api";
 import { getUser } from "../services/auth";
+import { ColorModeContext } from "../App";
 import clsx from "clsx";
 
 export default function Layout({ children }) {
@@ -35,11 +44,20 @@ export default function Layout({ children }) {
   
   const location = useLocation();
   const navigate = useNavigate();
+  const colorMode = useContext(ColorModeContext);
   const user = getUser() || {};
   const role = user?.role;
   const isAuthenticated = !!user.id;
+  const [isDark, setIsDark] = useState(localStorage.getItem("theme") === "dark");
 
   const [activeToast, setActiveToast] = useState(null);
+
+  const handleToggleTheme = () => {
+    if (colorMode?.toggleColorMode) {
+      colorMode.toggleColorMode();
+      setIsDark((prev) => !prev);
+    }
+  };
 
   // Socket Logic
   useEffect(() => {
@@ -53,8 +71,9 @@ export default function Layout({ children }) {
     };
 
     fetchNotifications();
-    const socketUrl = process.env.REACT_APP_API_URL || "http://localhost:5000";
-    const s = io(socketUrl);
+    const rawApiUrl = process.env.REACT_APP_API_URL || "http://localhost:5000";
+    const socketUrl = rawApiUrl.replace(/\/api\/?$/, "");
+    const s = io(socketUrl, { withCredentials: true });
 
     if (user.tenantId) {
       s.emit("joinTenant", user.tenantId);
@@ -72,11 +91,17 @@ export default function Layout({ children }) {
   const navLinks = [
     { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
     { name: "User Tasks", path: "/user/dashboard", icon: CheckSquare },
-    { name: "User Management", path: "/users", icon: Users, hide: role !== 'admin' },
-    { name: "Analytics", path: "/analytics", icon: BarChart3, hide: role !== 'admin' },
+    { name: "Modules", path: "/modules", icon: Boxes },
+    { name: "Templates", path: "/templates", icon: LayoutTemplate },
+    { name: "Reports", path: "/reports", icon: FileBarChart, hide: role !== "admin" },
+    { name: "User Management", path: "/users", icon: Users, hide: role !== "admin" },
+    { name: "Analytics", path: "/analytics", icon: BarChart3, hide: role !== "admin" },
+    { name: "Activity", path: "/activity", icon: ActivityIcon },
     { name: "Plans", path: "/plans", icon: Layers },
     { name: "Billing", path: "/billing", icon: CreditCard },
-    { name: "Audit Logs", path: "/audit", icon: History, hide: role !== 'admin' },
+    { name: "Audit Logs", path: "/audit", icon: History, hide: role !== "admin" },
+    { name: "Super Admin", path: "/superadmin", icon: Shield, hide: role !== "superadmin" },
+    { name: "Settings", path: "/settings", icon: Settings },
   ].filter(link => !link.hide);
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
@@ -87,8 +112,21 @@ export default function Layout({ children }) {
   };
 
   const markAsRead = async (id) => {
-    await API.patch(`/activity/${id}`);
-    setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
+    try {
+      await API.patch(`/activity/${id}`);
+      setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await API.patch("/activity/read-all");
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const SidebarContent = () => (
@@ -223,6 +261,13 @@ export default function Layout({ children }) {
         {/* Top Header */}
         <header className="sticky top-0 h-[72px] bg-white/70 backdrop-blur-xl border-b border-slate-100 z-30 flex items-center justify-end px-8 shrink-0">
           <div className="flex items-center gap-6">
+              <button
+                  onClick={handleToggleTheme}
+                  title="Toggle Theme"
+                  className="p-3 text-slate-400 hover:text-primary transition-all rounded-xl hover:bg-slate-50"
+              >
+                  {isDark ? <Sun size={20} /> : <Moon size={20} />}
+              </button>
               <div className="relative">
                   <button 
                       onClick={() => setShowNotifications(!showNotifications)}
@@ -246,9 +291,16 @@ export default function Layout({ children }) {
                                   exit={{ opacity: 0, y: 10, scale: 0.95 }}
                                   className="absolute right-0 mt-3 w-80 bg-white rounded-3xl shadow-2xl shadow-slate-200 border border-slate-100 py-4 z-20 max-h-[500px] overflow-y-auto custom-scrollbar"
                               >
-                                  <div className="px-6 py-2 border-b border-slate-50 mb-3 flex items-center justify-between">
+                                  <div className="px-6 py-2 border-b border-slate-50 mb-3 flex items-center justify-between gap-2">
                                       <h4 className="font-bold text-slate-900">Notifications</h4>
-                                      <span className="text-xs font-bold text-primary px-2 py-0.5 bg-primary/10 rounded-lg">{unreadCount} New</span>
+                                      <div className="flex items-center gap-2">
+                                          {unreadCount > 0 && (
+                                              <button onClick={markAllAsRead} className="text-[11px] font-bold text-slate-500 hover:text-primary">
+                                                  Mark all
+                                              </button>
+                                          )}
+                                          <span className="text-xs font-bold text-primary px-2 py-0.5 bg-primary/10 rounded-lg">{unreadCount} New</span>
+                                      </div>
                                   </div>
                                   {notifications.length === 0 ? (
                                       <div className="p-10 text-center text-slate-400">
