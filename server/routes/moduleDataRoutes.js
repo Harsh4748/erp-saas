@@ -11,6 +11,15 @@ const checkPermission = require("../middleware/permissionMiddleware");
 router.use(protect);
 router.use(tenantMiddleware);
 
+// Statistics (must be declared before /:moduleId/:id)
+router.get("/:moduleId/stats", checkPermission("read"), moduleDataController.getStatistics);
+
+// Bulk operations (must be declared before /:moduleId/:id)
+router.post("/:moduleId/bulk", (req, res, next) => {
+    const action = req.body.action === "delete" ? "delete" : "update";
+    return checkPermission(action)(req, res, next);
+}, moduleDataController.bulkUpdate);
+
 // CRUD Operations
 router.post("/:moduleId", checkPermission("create"), moduleDataController.createData);
 router.get("/:moduleId", checkPermission("read"), moduleDataController.getAllData);
@@ -23,15 +32,6 @@ router.post("/:moduleId/:id/comments", checkPermission("update"), moduleDataCont
 
 // Approval workflow
 router.post("/:moduleId/:id/approve", checkPermission("approve"), moduleDataController.approveData);
-
-// Bulk operations
-router.post("/:moduleId/bulk", (req, res, next) => {
-    const action = req.body.action === "delete" ? "delete" : "update";
-    return checkPermission(action)(req, res, next);
-}, moduleDataController.bulkUpdate);
-
-// Statistics
-router.get("/:moduleId/stats", checkPermission("read"), moduleDataController.getStatistics);
 
 module.exports = router;
 

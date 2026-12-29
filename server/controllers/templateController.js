@@ -16,21 +16,29 @@ exports.getTemplates = async (req, res) => {
     } = req.query;
 
     const query = { isActive: true };
-
     if (category) query.category = category;
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { description: { $regex: search, $options: "i" } },
-        { tags: { $in: [new RegExp(search, "i")] } }
-      ];
-    }
 
-    // Only show public templates or user's own templates
-    query.$or = [
-      { isPublic: true },
-      { createdBy: req.user._id }
-    ];
+    const visibilityFilter = {
+      $or: [
+        { isPublic: true },
+        { createdBy: req.user._id }
+      ]
+    };
+
+    if (search) {
+      query.$and = [
+        visibilityFilter,
+        {
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { description: { $regex: search, $options: "i" } },
+            { tags: { $in: [new RegExp(search, "i")] } }
+          ]
+        }
+      ];
+    } else {
+      Object.assign(query, visibilityFilter);
+    }
 
     const skip = (page - 1) * limit;
     const sort = { [sortBy]: sortOrder === "asc" ? 1 : -1 };

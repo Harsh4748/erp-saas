@@ -473,9 +473,10 @@ exports.getStatistics = async (req, res) => {
       return res.status(403).json({ message: "Read not allowed for this module" });
     }
 
+    const mongoose = require("mongoose");
     const matchQuery = {
-      tenantId: req.tenantId,
-      moduleId
+      tenantId: new mongoose.Types.ObjectId(req.tenantId),
+      moduleId: new mongoose.Types.ObjectId(moduleId)
     };
 
     if (startDate || endDate) {

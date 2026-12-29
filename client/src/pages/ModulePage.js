@@ -23,6 +23,9 @@ export default function ModulePage() {
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [filters, setFilters] = useState({ status: "", priority: "", search: "" });
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, pages: 0 });
+  const [stats, setStats] = useState({ total: 0, byStatus: {}, byPriority: {} });
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [commentText, setCommentText] = useState("");
 
   // Form state
   const [formData, setFormData] = useState({});
@@ -58,10 +61,20 @@ export default function ModulePage() {
     }
   }, [id, pagination.page, pagination.limit, filters]);
 
+  const fetchStats = React.useCallback(async () => {
+    try {
+      const response = await API.get(`/module-data/${id}/stats`);
+      setStats(response.data || { total: 0, byStatus: {}, byPriority: {} });
+    } catch (error) {
+      console.error("Failed to fetch stats:", error);
+    }
+  }, [id]);
+
   useEffect(() => {
     fetchModule();
     fetchRecords();
-  }, [fetchModule, fetchRecords]);
+    fetchStats();
+  }, [fetchModule, fetchRecords, fetchStats]);
 
   const handleCreate = () => {
     setFormData({});
@@ -138,9 +151,41 @@ export default function ModulePage() {
     try {
       await API.post(`/module-data/${id}/${recordId}/approve`, { action });
       fetchRecords();
+      fetchStats();
       setView("list");
     } catch (error) {
       alert(error.response?.data?.message || "Failed to update status");
+    }
+  };
+
+  const toggleSelect = (recordId) => {
+    setSelectedIds((prev) =>
+      prev.includes(recordId) ? prev.filter((item) => item !== recordId) : [...prev, recordId]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected records?`)) return;
+    try {
+      await API.post(`/module-data/${id}/bulk`, { ids: selectedIds, action: "delete" });
+      setSelectedIds([]);
+      fetchRecords();
+      fetchStats();
+    } catch (error) {
+      alert(error.response?.data?.message || "Bulk delete failed");
+    }
+  };
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (!commentText.trim() || !selectedRecord) return;
+    try {
+      const res = await API.post(`/module-data/${id}/${selectedRecord._id}/comments`, { message: commentText.trim() });
+      setSelectedRecord(res.data);
+      setCommentText("");
+    } catch (error) {
+      alert(error.response?.data?.message || "Failed to add comment");
     }
   };
 
@@ -235,6 +280,40 @@ export default function ModulePage() {
             </button>
           </div>
 
+          {/* Stats Bar */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total</p>
+              <p className="text-2xl font-bold text-slate-900">{stats.total || 0}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Draft</p>
+              <p className="text-2xl font-bold text-slate-600">{stats.byStatus?.draft || 0}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+              <p className="text-[11px] font-bold text-blue-400 uppercase tracking-wider">Submitted</p>
+              <p className="text-2xl font-bold text-blue-600">{stats.byStatus?.submitted || 0}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+              <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Approved</p>
+              <p className="text-2xl font-bold text-emerald-600">{stats.byStatus?.approved || 0}</p>
+            </div>
+          </div>
+
+          {selectedIds.length > 0 && (
+            <div className="bg-rose-50 border border-rose-100 p-4 rounded-2xl flex items-center justify-between">
+              <span className="text-sm font-bold text-rose-700">{selectedIds.length} record(s) selected</span>
+              <div className="flex gap-2">
+                <button onClick={() => setSelectedIds([])} className="px-4 py-1.5 bg-white text-slate-600 text-xs font-bold rounded-lg border border-slate-200">
+                  Clear
+                </button>
+                <button onClick={handleBulkDelete} className="px-4 py-1.5 bg-rose-600 text-white text-xs font-bold rounded-lg hover:bg-rose-700">
+                  Delete Selected
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Filters & Actions */}
           <div className="bg-white p-4 rounded-3xl shadow-premium border border-slate-50 flex flex-col md:flex-row gap-4 items-center">
             <div className="relative flex-1 w-full">
@@ -283,6 +362,13 @@ export default function ModulePage() {
               <table className="w-full premium-table">
                 <thead>
                   <tr>
+                    <th className="w-10">
+                      <input
+                        type="checkbox"
+                        checked={records.length > 0 && selectedIds.length === records.length}
+                        onChange={(e) => setSelectedIds(e.target.checked ? records.map((r) => r._id) : [])}
+                      />
+                    </th>
                     <th className="w-20">ID</th>
                     {module?.fields?.slice(0, 3).map(field => (
                       <th key={field.key}>{field.label}</th>
@@ -312,6 +398,13 @@ export default function ModulePage() {
                         className="cursor-pointer group" 
                         onClick={() => handleViewDetail(record._id)}
                       >
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(record._id)}
+                            onChange={() => toggleSelect(record._id)}
+                          />
+                        </td>
                         <td className="font-bold text-slate-400">
                           #{index + 1 + (pagination.page - 1) * pagination.limit}
                         </td>
@@ -523,6 +616,32 @@ export default function ModulePage() {
                 <button onClick={() => handleDelete(selectedRecord._id)} className="btn-secondary border-rose-100 text-rose-400 hover:bg-rose-50">
                   Delete
                 </button>
+              </div>
+
+              <div className="pt-8 border-t border-slate-100 space-y-4">
+                <h3 className="text-lg font-bold text-slate-900">
+                  Comments ({selectedRecord.comments?.length || 0})
+                </h3>
+                <form onSubmit={handleAddComment} className="flex gap-3">
+                  <input
+                    type="text"
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="Write a comment..."
+                    className="premium-input flex-1"
+                  />
+                  <button type="submit" className="btn-primary px-6">Post</button>
+                </form>
+                <div className="space-y-3">
+                  {(selectedRecord.comments || []).map((c, idx) => (
+                    <div key={c._id || idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                      <p className="text-sm text-slate-800">{c.message || c.text}</p>
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        {c.commentedBy?.name || c.createdBy?.name || "User"} · {c.createdAt ? new Date(c.createdAt).toLocaleString() : ""}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

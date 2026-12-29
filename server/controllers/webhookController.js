@@ -75,9 +75,10 @@ exports.handleWebhook = async (req, res) => {
           razorpayOrderId: payment.order_id,
           razorpayPaymentId: payment.id,
           razorpaySignature: "WEBHOOK_VERIFIED",
-          status: "captured",
-          invoiceUrl: `/api/tenant-info/payments/invoice/${payment.id}`
+          status: "captured"
         });
+        newPayment.invoiceUrl = `/api/tenant-info/payments/${newPayment._id}/invoice`;
+        await newPayment.save();
 
         // Update period end
         if (subscription.current_end) {

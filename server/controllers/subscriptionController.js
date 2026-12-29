@@ -249,7 +249,8 @@ exports.handleSubscriptionWebhook = async (req, res) => {
 
     const event = body;
     const subscription = event.payload && event.payload.subscription;
-    const subscriptionId = subscription && subscription.attributes && subscription.attributes.id;
+    const subscriptionEntity = subscription && (subscription.entity || subscription.attributes);
+    const subscriptionId = subscriptionEntity && subscriptionEntity.id;
 
     if (!subscriptionId) {
       return res.status(400).json({ message: "Invalid webhook payload" });
@@ -266,7 +267,7 @@ exports.handleSubscriptionWebhook = async (req, res) => {
     if (eventName === "subscription.activated") {
       tenant.subscriptionStatus = "active";
       tenant.isTrialActive = false;
-      tenant.currentPeriodEnd = new Date(subscription.attributes.current_end * 1000);
+      if (subscriptionEntity.current_end) tenant.currentPeriodEnd = new Date(subscriptionEntity.current_end * 1000);
       await tenant.save();
       
       await Activity.create({
@@ -290,7 +291,7 @@ exports.handleSubscriptionWebhook = async (req, res) => {
       tenant.subscriptionStatus = "active";
       await tenant.save();
     } else if (eventName === "subscription.charged") {
-      tenant.currentPeriodEnd = new Date(subscription.attributes.current_end * 1000);
+      if (subscriptionEntity.current_end) tenant.currentPeriodEnd = new Date(subscriptionEntity.current_end * 1000);
       await tenant.save();
       
       await Activity.create({

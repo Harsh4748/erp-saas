@@ -17,6 +17,7 @@ export default function UserManagement() {
   const [openModal, setOpenModal] = useState(false);
   const [formData, setFormData] = useState({ name: "", email: "", role: "user", password: "" });
   const [editingId, setEditingId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const fetchUsers = async () => {
     try {
@@ -35,9 +36,10 @@ export default function UserManagement() {
     e.preventDefault();
     try {
       if (editingId) {
-        await API.put(`/users/${editingId}`, formData);
+        const { name, email, role } = formData;
+        await API.patch(`/users/${editingId}`, { name, email, role });
       } else {
-        await API.post("/auth/register", formData);
+        await API.post("/users", formData);
       }
       setOpenModal(false);
       setEditingId(null);
@@ -83,6 +85,8 @@ export default function UserManagement() {
                 <input 
                     type="text" 
                     placeholder="Search by name or email..." 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full pl-14 pr-6 py-4 bg-slate-50/50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
                 />
             </div>
@@ -105,7 +109,14 @@ export default function UserManagement() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {users.map((u) => (
+              {users.filter((u) => {
+                if (!searchQuery.trim()) return true;
+                const q = searchQuery.toLowerCase();
+                return (
+                  (u.name || "").toLowerCase().includes(q) ||
+                  (u.email || "").toLowerCase().includes(q)
+                );
+              }).map((u) => (
                 <tr key={u._id} className="hover:bg-slate-50/30 transition-colors group">
                   <td className="px-8 py-6">
                     <div className="flex items-center gap-4">
@@ -229,6 +240,7 @@ export default function UserManagement() {
                     value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   >
                     <option value="user">Standard User</option>
+                    <option value="employee">Employee</option>
                     <option value="admin">Administrator</option>
                   </select>
                 </div>

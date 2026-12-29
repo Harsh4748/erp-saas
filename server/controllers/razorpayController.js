@@ -107,27 +107,3 @@ exports.verifyPayment = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
-
-// ================ SUBSCRIPTION SUPPORT (stub) =================
-exports.createSubscription = async (req, res) => {
-  try {
-    const { planName } = req.body;
-    const planMap = {
-      Pro: process.env.RAZORPAY_PLAN_PRO_ID,
-      Enterprise: process.env.RAZORPAY_PLAN_ENT_ID
-    };
-    const planId = planMap[planName];
-    if (!planId) {
-      return res.status(400).json({ message: "Plan not configured for subscription" });
-    }
-    // create subscription object; real payment flow requires customer & card details
-    const subscription = await razorpay.subscriptions.create({
-      plan_id: planId,
-      customer_notify: 1,
-      total_count: 12 // annual
-    });
-    res.json(subscription);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-};
